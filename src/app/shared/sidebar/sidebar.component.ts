@@ -56,10 +56,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     <!-- User + Logout -->
     <div class="sidebar-footer">
       <div class="sidebar-user">
-        <div class="user-avatar">AH</div>
+        <div class="user-avatar">{{ avatarText() }}</div>
         <div>
-          <div class="user-name">Ahmed Hassan</div>
-          <div class="user-role">Researcher</div>
+          <div class="user-name">{{ displayName() }}</div>
+          <div class="user-role">{{ displayRole() }}</div>
         </div>
       </div>
       <a routerLink="/login" class="btn-ghost" style="width:100%; justify-content:flex-start; color:#f87171">
@@ -103,4 +103,39 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     .user-role { font-size: .6875rem; color: var(--text-muted); }
   `]
 })
-export class SidebarComponent {}
+export class SidebarComponent {
+  private readUser(): { fullName?: string; role?: string } | null {
+    const raw = localStorage.getItem('user');
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as { fullName?: string; role?: string };
+    } catch {
+      return null;
+    }
+  }
+
+  displayName(): string {
+    return this.readUser()?.fullName?.trim() || 'Guest';
+  }
+
+  displayRole(): string {
+    const role = this.readUser()?.role;
+    const map: Record<string, string> = {
+      USER: 'User',
+      ADMIN: 'Admin',
+      RESEARCHER: 'Researcher',
+      SECURITY_OFFICER: 'Security Officer',
+    };
+    return (role && map[role]) || role || '—';
+  }
+
+  avatarText(): string {
+    const name = this.displayName();
+    if (!name || name === 'Guest') return 'G';
+    const parts = name.split(/\s+/).filter(Boolean);
+    const a = parts[0]?.[0] ?? '';
+    const b = (parts.length > 1 ? parts[parts.length - 1][0] : parts[0]?.[1]) ?? '';
+    const txt = `${a}${b}`.toUpperCase();
+    return txt || 'U';
+  }
+}

@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SidebarComponent } from '../../shared/sidebar/sidebar.component';
 import { FormsModule } from '@angular/forms';
+import { SubjectsApiService, SubjectDto } from '../../core/services/subjects-api.service';
 
 interface Subject {
-  id: string; name: string; age: number; gender: string;
+  id: string; name: string; age: number; gender: 'Male' | 'Female';
   status: 'Enrolled' | 'Pending'; accuracy: number;
   videos: number; lastSeen: string;
 }
@@ -17,16 +18,21 @@ interface Subject {
   styleUrls: ['./gait-profile.component.css']
 })
 export class GaitProfileComponent {
+  private readonly subjectsApi = inject(SubjectsApiService);
+
   search = '';
   selected: Subject | null = null;
 
-  subjects: Subject[] = [
-    { id: 'Subject_001', name: 'Omar Saleh',    age: 34, gender: 'Male',   status: 'Enrolled', accuracy: 98.1, videos: 24, lastSeen: '1 day ago' },
-    { id: 'Subject_017', name: 'Fatima Noor',   age: 29, gender: 'Female', status: 'Enrolled', accuracy: 94.7, videos: 18, lastSeen: '3 days ago' },
-    { id: 'Subject_042', name: 'Ahmed Hassan',  age: 41, gender: 'Male',   status: 'Enrolled', accuracy: 96.2, videos: 31, lastSeen: '2 hrs ago' },
-    { id: 'Subject_093', name: 'Nada Ibrahim',  age: 27, gender: 'Female', status: 'Enrolled', accuracy: 91.5, videos: 14, lastSeen: '5 days ago' },
-    { id: 'Subject_104', name: 'Hassan Rami',   age: 52, gender: 'Male',   status: 'Pending',  accuracy: 0,    videos: 2,  lastSeen: 'Never' },
-  ];
+  showNewProfile = false;
+  creating = false;
+  createError = '';
+  newProfile: { name: string; age: number | null; gender: 'Male' | 'Female' } = {
+    name: '',
+    age: null,
+    gender: 'Male',
+  };
+
+  subjects: Subject[] = [];
 
   parts = [
     { name: 'Head',  sub: 'Region 1', pct: 94 },
@@ -44,4 +50,77 @@ export class GaitProfileComponent {
   }
 
   select(s: Subject) { this.selected = s; }
+
+  openNewProfile() {
+    this.createError = '';
+    this.newProfile = { name: '', age: null, gender: 'Male' };
+    this.showNewProfile = true;
+  }
+
+  closeNewProfile() {
+    this.showNewProfile = false;
+    this.creating = false;
+    this.createError = '';
+  }
+
+  ngOnInit(): void {
+    this.refreshSubjects();
+  }
+
+  private refreshSubjects() {
+    this.subjectsApi.list().subscribe({
+      next: (res) => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        this.subjects = list.map(this.fromDto);
+        this.selected = this.subjects[0] ?? null;
+      },
+      error: (err) => {
+        const msg = err?.error?.error || err?.message || 'Failed to load subjects.';
+        this.createError = msg;
+      },
+    });
+  }
+
+  private fromDto(dto: SubjectDto): Subject {
+    return {
+      id: dto._id,
+      name: dto.name,
+      age: dto.age,
+      gender: dto.gender,
+      status: dto.status,
+      accuracy: dto.accuracy ?? 0,
+      videos: dto.videos ?? 0,
+      lastSeen: dto.lastSeen ?? 'Never',
+    };
+  }
+
+  createProfile() {
+    this.createError = '';
+    const name = this.newProfile.name.trim();
+    const age = this.newProfile.age;
+    if (!name) {
+      this.createError = 'Name is required.';
+      return;
+    }
+    if (age === null || Number.isNaN(age) || age < 1) {
+      this.createError = 'Age must be a valid number.';
+      return;
+    }
+
+    this.creating = true;
+    this.subjectsApi.create({ name, age, gender: this.newProfile.gender }).subscribe({
+      next: (res) => {
+        const created = this.fromDto(res.data);
+        this.subjects = [created, ...this.subjects];
+        this.selected = created;
+        this.creating = false;
+        this.showNewProfile = false;
+      },
+      error: (err) => {
+        const msg = err?.error?.error || err?.message || 'Failed to create subject.';
+        this.createError = msg;
+        this.creating = false;
+      },
+    });
+  }
 }

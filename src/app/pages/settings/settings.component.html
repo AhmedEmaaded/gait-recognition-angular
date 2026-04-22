@@ -5,9 +5,12 @@
       <div>
         <h1 class="page-title">Settings</h1>
         <p class="page-sub">Configure the GaitID AI platform</p>
+        <p *ngIf="loadError" style="font-size:0.875rem;color:#f87171;margin-top:0.5rem">{{ loadError }}</p>
+        <p *ngIf="saveError" style="font-size:0.875rem;color:#f87171;margin-top:0.5rem">{{ saveError }}</p>
       </div>
-      <button class="btn-primary" (click)="save()">
+      <button class="btn-primary" (click)="save()" [disabled]="loading">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:1rem;height:1rem"><polyline points="20 6 9 17 4 12"/></svg>
+        <span *ngIf="loading" class="loader" style="display:inline-block"></span>
         {{ saved ? 'Saved!' : 'Save Changes' }}
       </button>
     </div>
@@ -24,23 +27,19 @@
         <div class="settings-grid">
           <div class="form-group">
             <label class="form-label">Full Name</label>
-            <input [(ngModel)]="profile.name" class="form-input"/>
+            <input [(ngModel)]="profile.fullName" name="fullName" class="form-input"/>
           </div>
           <div class="form-group">
             <label class="form-label">Email Address</label>
-            <input [(ngModel)]="profile.email" class="form-input"/>
+            <input [(ngModel)]="profile.email" name="email" class="form-input" readonly disabled style="opacity:.85"/>
           </div>
           <div class="form-group">
-            <label class="form-label">Department</label>
-            <input [(ngModel)]="profile.dept" class="form-input"/>
+            <label class="form-label">Department / Institution</label>
+            <input [(ngModel)]="profile.institution" name="institution" class="form-input"/>
           </div>
           <div class="form-group">
             <label class="form-label">Role</label>
-            <select [(ngModel)]="profile.role" class="form-input">
-              <option>Admin</option>
-              <option>Researcher</option>
-              <option>Security Officer</option>
-            </select>
+            <input class="form-input" [value]="roleDisplay()" readonly disabled style="opacity:.85"/>
           </div>
         </div>
         <div class="avatar-section">
@@ -49,45 +48,21 @@
         </div>
       </div>
 
-      <!-- System -->
+      <!-- System — Mongoose Setting model (similarityThreshold, frameSamplingRate) -->
       <div *ngIf="activeTab==='system'" class="card">
-        <div class="section-head">Recognition Engine</div>
+        <div class="section-head">Model configuration (API + MongoDB)</div>
+        <p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:1rem">
+          Persists to the <code>Setting</code> collection via <code>GET/PATCH /api/settings/model</code>.
+          Updating requires an <strong>ADMIN</strong> account.
+        </p>
         <div class="form-group">
-          <label class="form-label">Match Confidence Threshold — {{ system.matchThreshold }}%</label>
-          <input type="range" min="50" max="99" [(ngModel)]="system.matchThreshold" class="range-input"/>
+          <label class="form-label">Similarity threshold — {{ similarityPct }}%</label>
+          <input type="range" min="50" max="99" [(ngModel)]="similarityPct" name="simPct" class="range-input"/>
           <div class="range-labels"><span>50%</span><span>99%</span></div>
         </div>
         <div class="form-group">
-          <label class="form-label">Max View Angle Range — {{ system.maxAngleRange }}°</label>
-          <input type="range" min="36" max="180" step="18" [(ngModel)]="system.maxAngleRange" class="range-input"/>
-          <div class="range-labels"><span>36°</span><span>180°</span></div>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Silhouette Detection Mode</label>
-          <select [(ngModel)]="system.silDetectionMode" class="form-input">
-            <option value="background_subtraction">Background Subtraction</option>
-            <option value="deep_segmentation">Deep Segmentation</option>
-            <option value="optical_flow">Optical Flow</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">CNN Batch Size</label>
-          <select [(ngModel)]="system.batchSize" class="form-input">
-            <option [ngValue]="16">16</option>
-            <option [ngValue]="32">32</option>
-            <option [ngValue]="64">64</option>
-            <option [ngValue]="128">128</option>
-          </select>
-        </div>
-        <div class="toggle-row">
-          <div>
-            <div style="font-weight:600;color:var(--text)">GPU Acceleration</div>
-            <div style="font-size:.75rem;color:var(--text-muted)">Enable CUDA for faster inference</div>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" [(ngModel)]="system.enableGPU"/>
-            <span class="toggle-slider"></span>
-          </label>
+          <label class="form-label">Frame sampling rate (FPS)</label>
+          <input type="number" min="1" max="240" [(ngModel)]="frameSamplingRate" name="frameRate" class="form-input"/>
         </div>
       </div>
 
@@ -132,20 +107,13 @@
       <!-- Notifications -->
       <div *ngIf="activeTab==='notifications'" class="card">
         <div class="section-head">Notification Preferences</div>
-        <div class="toggle-row" *ngFor="let item of [
-          { key: 'email',    label: 'Email Notifications',   sub: 'Receive results via email' },
-          { key: 'desktop',  label: 'Desktop Push Alerts',   sub: 'Browser push notifications' },
-          { key: 'sms',      label: 'SMS Alerts',            sub: 'Text message for critical events' },
-          { key: 'highConf', label: 'High-Confidence Match', sub: 'Notify on matches ≥ 95%' },
-          { key: 'noMatch',  label: 'No Match Found',        sub: 'Alert when identification fails' },
-          { key: 'weekly',   label: 'Weekly Summary Report', sub: 'Email digest every Monday' },
-        ]">
+        <div class="toggle-row" *ngFor="let item of notificationItems">
           <div>
             <div style="font-weight:600;color:var(--text)">{{ item.label }}</div>
             <div style="font-size:.75rem;color:var(--text-muted)">{{ item.sub }}</div>
           </div>
           <label class="toggle">
-            <input type="checkbox" [(ngModel)]="notifs[item.key as keyof typeof notifs]"/>
+            <input type="checkbox" [(ngModel)]="notifs[item.key]"/>
             <span class="toggle-slider"></span>
           </label>
         </div>

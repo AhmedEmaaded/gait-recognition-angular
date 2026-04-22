@@ -7,29 +7,40 @@
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       </div>
       <h1>Two-Factor Verification</h1>
-      <p>Enter the 6-digit code sent to your email address</p>
+      <p>Enter the 6-digit code sent to <strong *ngIf="verificationEmail">{{ verificationEmail }}</strong></p>
     </div>
 
     <div class="card" style="border-radius:var(--radius-xl); padding:2rem">
       <div class="otp-inputs" style="margin-bottom:1.5rem">
-        <input
-          *ngFor="let d of otp; let i = index"
-          #otpInput
-          class="otp-input"
-          type="text" inputmode="numeric" maxlength="1"
-          [value]="otp[i]"
-          (input)="onInput(i, $event)"
-          (keydown)="onKeydown(i, $event)"
-        />
+        <ng-container *ngFor="let i of otpIndices">
+          <input
+            #otpInput
+            class="otp-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="1"
+            [attr.aria-label]="'OTP digit ' + (i + 1)"
+            [(ngModel)]="otp[i]"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="onDigitChange(i, $event)"
+            (paste)="onPaste(i, $event)"
+            (keydown)="onKeydown(i, $event)"
+          />
+          <span *ngIf="i === 2" class="otp-sep" aria-hidden="true">—</span>
+        </ng-container>
       </div>
 
       <div class="otp-info">
-        Code expires in <strong>5:00</strong>. Check your email inbox.
+        Tip: paste the 6‑digit code. If you didn't get it, use <strong>Resend code</strong>.
       </div>
+
+      <p *ngIf="errorMessage" style="margin-top:0.75rem;color:#f87171;font-size:0.875rem">{{ errorMessage }}</p>
 
       <button
         class="btn-primary"
         style="width:100%;justify-content:center;margin-top:1.25rem"
+        type="button"
         (click)="onVerify()"
         [disabled]="!isComplete || loading"
       >
@@ -38,9 +49,9 @@
       </button>
 
       <div class="resend-row">
-        <button class="btn-ghost">
+        <button type="button" class="btn-ghost" (click)="onResend()" [disabled]="resendLoading || loading">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:.875rem;height:.875rem"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.39"/></svg>
-          Resend code
+          {{ resendLoading ? 'Sending…' : 'Resend code' }}
         </button>
       </div>
     </div>

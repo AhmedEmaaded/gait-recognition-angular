@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.angular/
+!.angular/cache/
+.angular/cache/
+
+*.log
+.DS_Store
+Thumbs.db

@@ -6,10 +6,50 @@
         <h1 class="page-title">Gait Profiles</h1>
         <p class="page-sub">Enrolled subjects and biometric gait data</p>
       </div>
-      <button class="btn-primary">
+      <button class="btn-primary" type="button" (click)="openNewProfile()">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:1rem;height:1rem"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         New Profile
       </button>
+    </div>
+
+    <!-- New Profile Modal -->
+    <div *ngIf="showNewProfile" style="position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:1rem">
+      <div class="card" style="width:min(560px, 100%);padding:1.25rem;border-radius:var(--radius-xl)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem">
+          <div>
+            <div style="font-weight:900;color:#fff;font-size:1.125rem">Create new gait profile</div>
+            <div style="font-size:.8125rem;color:var(--text-muted);margin-top:.25rem">Adds a new subject to the list (Pending).</div>
+          </div>
+          <button type="button" class="btn-ghost" (click)="closeNewProfile()">Close</button>
+        </div>
+
+        <div class="settings-grid" style="grid-template-columns:1fr 1fr;gap:1rem">
+          <div class="form-group" style="grid-column:1 / -1">
+            <label class="form-label">Full name</label>
+            <input class="form-input" [(ngModel)]="newProfile.name" name="newName" placeholder="Subject name"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Age</label>
+            <input class="form-input" type="number" min="1" [(ngModel)]="newProfile.age" name="newAge" placeholder="e.g. 34"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Gender</label>
+            <select class="form-input" [(ngModel)]="newProfile.gender" name="newGender">
+              <option [ngValue]="'Male'">Male</option>
+              <option [ngValue]="'Female'">Female</option>
+            </select>
+          </div>
+        </div>
+
+        <p *ngIf="createError" style="margin-top:.75rem;color:#f87171;font-size:.875rem">{{ createError }}</p>
+
+        <div style="display:flex;gap:.75rem;justify-content:flex-end;margin-top:1rem">
+          <button type="button" class="btn-outline" (click)="closeNewProfile()">Cancel</button>
+          <button type="button" class="btn-primary" (click)="createProfile()" [disabled]="creating">
+            {{ creating ? 'Creating…' : 'Create' }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Search -->
@@ -36,7 +76,9 @@
             </div>
           </div>
           <div style="text-align:right">
-            <div style="font-weight:800;color:var(--cyan);font-size:1.0625rem">{{ s.accuracy ? s.accuracy + '%' : '—' }}</div>
+            <div style="font-weight:800;color:var(--cyan);font-size:1.0625rem">
+              {{ (s.accuracy ?? 0) | number:'1.0-1' }}%
+            </div>
             <div style="font-size:.6875rem;color:var(--text-muted)">Accuracy</div>
           </div>
         </div>
@@ -65,9 +107,11 @@
             <div style="font-weight:700;color:#fff;margin-bottom:1rem">Overall Accuracy</div>
             <div style="display:flex;justify-content:space-between;margin-bottom:.5rem">
               <span style="font-size:.875rem;color:var(--text-muted)">Rank-1 Recognition</span>
-              <span style="font-weight:800;color:var(--cyan)">{{ selected.accuracy }}%</span>
+              <span style="font-weight:800;color:var(--cyan)">{{ (selected.accuracy ?? 0) | number:'1.0-1' }}%</span>
             </div>
-            <div class="progress-track"><div class="progress-bar" [style.width.%]="selected.accuracy"></div></div>
+            <div class="progress-track">
+              <div class="progress-bar" [style.width.%]="(selected.accuracy ?? 0)"></div>
+            </div>
           </div>
 
           <!-- Part-Based -->
